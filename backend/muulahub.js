@@ -85,9 +85,16 @@ app.use(fileUpload());
 ROUTES MOUNT
 =========================================
 */
-app.use('/admin', AdminRouter);
+const noCacheMiddleware = (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+};
+
+app.use('/admin', noCacheMiddleware, AdminRouter);
 app.use('/mobile', apisRouter(io));
-app.use('/api/v1/admin', AdminRouter);
+app.use('/api/v1/admin', noCacheMiddleware, AdminRouter);
 app.use('/api/v1', apisRouter(io));
 
 require('./socket/socket')(io);

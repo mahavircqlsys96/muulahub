@@ -20,6 +20,9 @@ const userSlice = createSlice({
         },
         clearUser: (state) => {
             state.user = {};
+        },
+        setUserDetails: (state, action) => {
+            state.userDetails = action.payload || {};
         }
     },
     extraReducers: (builder) => {
@@ -47,5 +50,5 @@ const userSlice = createSlice({
     }
 });
 
-export const { setUser, clearUser } = userSlice.actions;
+export const { setUser, clearUser, setUserDetails } = userSlice.actions;
 export default userSlice.reducer;

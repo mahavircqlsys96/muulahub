@@ -20,8 +20,9 @@ import { toast, ToastContainer } from 'react-toastify';
 import Swal from 'sweetalert2';
 import { imageBaseUrl } from '../../services/api';
 import { get_user_details } from '../../utils/thunkApis';
+import { setUserDetails } from '../../utils/redux/slices/user-slice';
 import apiInstance from '../../utils/apiInstance';
-import { usePermissions } from '../../utils/permissions';
+import { usePermissions, isSubAdminUser } from '../../utils/permissions';
 
 const sectionTitleStyle = {
   margin: 0,
@@ -48,7 +49,9 @@ const UsersView = () => {
 
   const userDetails = useSelector((state) => state.users.userDetails);
   const role = 'user';
-  const { can } = usePermissions();
+  const { can, isSuperAdmin } = usePermissions();
+  const isSubAdmin = isSubAdminUser();
+  const canEdit = isSuperAdmin || !isSubAdmin || can('users', 'edit');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -201,24 +204,35 @@ const UsersView = () => {
     const isCurrentlyVerified = userDetails?.isVerified === 1 || userDetails?.isVerified === true || userDetails?.isVerified === '1';
     const nextStatus = isCurrentlyVerified ? 0 : 1;
 
-    const result = await Swal.fire({
-      title: isCurrentlyVerified ? 'Remove Blue Tick?' : 'Grant Verified Blue Tick?',
-      text: isCurrentlyVerified
-        ? `Are you sure you want to remove the verified badge from ${userDetails?.name || 'this user'}?`
-        : `Are you sure you want to grant the verified blue tick badge to ${userDetails?.name || 'this user'}?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#2563eb',
-      cancelButtonColor: '#9ca3af',
-      confirmButtonText: isCurrentlyVerified ? 'Yes, remove' : 'Yes, verify user'
-    });
+    let isConfirmed = false;
+    try {
+      const result = await Swal.fire({
+        title: isCurrentlyVerified ? 'Remove Blue Tick?' : 'Grant Verified Blue Tick?',
+        text: isCurrentlyVerified
+          ? `Are you sure you want to remove the verified badge from ${userDetails?.name || 'this user'}?`
+          : `Are you sure you want to grant the verified blue tick badge to ${userDetails?.name || 'this user'}?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#2563eb',
+        cancelButtonColor: '#9ca3af',
+        confirmButtonText: isCurrentlyVerified ? 'Yes, remove' : 'Yes, verify user'
+      });
+      isConfirmed = !!result?.isConfirmed;
+    } catch (e) {
+      isConfirmed = window.confirm(
+        isCurrentlyVerified
+          ? `Are you sure you want to remove the verified badge from ${userDetails?.name || 'this user'}?`
+          : `Are you sure you want to grant the verified blue tick badge to ${userDetails?.name || 'this user'}?`
+      );
+    }
 
-    if (!result.isConfirmed) return;
+    if (!isConfirmed) return;
 
     try {
       setBlueTickActionLoading(true);
-      await apiInstance.put(`/updateBlueTickStatus/${id}`, { isVerified: nextStatus });
+      await apiInstance.put(`/updateBlueTickStatus/${id}`, { isVerified: nextStatus, userId: id });
       toast.success(nextStatus === 1 ? 'User verified with blue tick' : 'Blue tick verification removed');
+      dispatch(setUserDetails({ ...userDetails, isVerified: nextStatus }));
       fetchUserDetails();
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to update blue tick status');
@@ -229,51 +243,72 @@ const UsersView = () => {
 
   const handleUpdateLicenseStatus = async (status) => {
     let rejectionReason = null;
+    let isConfirmed = false;
 
     if (status === 'Rejected') {
-      const { value: text, isConfirmed } = await Swal.fire({
-        title: 'Reject Driving License',
-        input: 'textarea',
-        inputLabel: 'Rejection Reason (visible to user)',
-        inputPlaceholder: 'Please enter reason for rejection (e.g. Blurry photo, expired license)...',
-        showCancelButton: true,
-        confirmButtonColor: '#dc2626',
-        cancelButtonColor: '#9ca3af',
-        confirmButtonText: 'Confirm Reject',
-        inputValidator: (value) => {
-          if (!value || !value.trim()) {
-            return 'Please enter a rejection reason.';
+      try {
+        const { value: text, isConfirmed: swalConfirmed } = await Swal.fire({
+          title: 'Reject License',
+          input: 'textarea',
+          inputLabel: 'Rejection Reason (visible to user)',
+          inputPlaceholder: 'Please enter reason for rejection (e.g. Blurry photo, expired license)...',
+          showCancelButton: true,
+          confirmButtonColor: '#dc2626',
+          cancelButtonColor: '#9ca3af',
+          confirmButtonText: 'Confirm Reject',
+          inputValidator: (value) => {
+            if (!value || !value.trim()) {
+              return 'Please enter a rejection reason.';
+            }
           }
+        });
+        isConfirmed = !!swalConfirmed;
+        rejectionReason = text ? text.trim() : '';
+      } catch (e) {
+        const inputReason = window.prompt('Please enter reason for license rejection:');
+        if (inputReason && inputReason.trim()) {
+          isConfirmed = true;
+          rejectionReason = inputReason.trim();
         }
-      });
+      }
 
       if (!isConfirmed) return;
-      rejectionReason = text ? text.trim() : '';
     } else {
       const confirmText = status === 'Approved'
-        ? `Are you sure you want to APPROVE the driving license for ${userDetails?.name || 'this user'}?`
+        ? `Are you sure you want to APPROVE the license for ${userDetails?.name || 'this user'}?`
         : `Are you sure you want to reset the license status to PENDING?`;
 
-      const result = await Swal.fire({
-        title: `${status} License?`,
-        text: confirmText,
-        icon: status === 'Approved' ? 'success' : 'question',
-        showCancelButton: true,
-        confirmButtonColor: status === 'Approved' ? '#16a34a' : '#d97706',
-        cancelButtonColor: '#9ca3af',
-        confirmButtonText: `Yes, ${status}`
-      });
+      try {
+        const result = await Swal.fire({
+          title: `${status} License?`,
+          text: confirmText,
+          icon: status === 'Approved' ? 'success' : 'question',
+          showCancelButton: true,
+          confirmButtonColor: status === 'Approved' ? '#16a34a' : '#d97706',
+          cancelButtonColor: '#9ca3af',
+          confirmButtonText: `Yes, ${status}`
+        });
+        isConfirmed = !!result?.isConfirmed;
+      } catch (e) {
+        isConfirmed = window.confirm(confirmText);
+      }
 
-      if (!result.isConfirmed) return;
+      if (!isConfirmed) return;
     }
 
     try {
       setLicenseActionLoading(true);
       await apiInstance.put(`/updateLicenseApproval/${id}`, {
         status,
-        rejectionReason
+        rejectionReason,
+        userId: id
       });
       toast.success(`License status updated to ${status}`);
+      dispatch(setUserDetails({
+        ...userDetails,
+        isApproved: status,
+        licenseRejectionReason: rejectionReason
+      }));
       fetchUserDetails();
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Failed to update license approval status');
@@ -493,7 +528,7 @@ const UsersView = () => {
                         : 'Not Verified'}
                     </span>
 
-                    {can('users', 'edit') && (
+                    {canEdit && (
                       <button
                         type="button"
                         disabled={blueTickActionLoading}

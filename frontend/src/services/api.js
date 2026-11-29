@@ -15,6 +15,14 @@ apiInstance.interceptors.request.use(
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
+    // Prevent Safari from aggressively caching admin GET API responses
+    config.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    config.headers['Pragma'] = 'no-cache';
+    config.headers['Expires'] = '0';
+
+    if (config.method === 'get') {
+      config.params = { ...(config.params || {}), _t: Date.now() };
+    }
     return config;
   },
   (error) => Promise.reject(error)

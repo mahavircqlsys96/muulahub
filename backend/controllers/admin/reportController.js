@@ -29,7 +29,7 @@ module.exports = {
         include: [{
           model: users,
           as: 'reporter',
-          attributes: ['id', 'name', 'email', 'phone', 'role'],
+          attributes: ['id', 'name', 'email', 'phone', 'role', 'profileImage'],
           required: false,
           paranoid: false
         }],
@@ -39,9 +39,55 @@ module.exports = {
         distinct: true
       });
 
+      // Enrich report list with target post / user information including media (image & video)
+      const enrichedList = await Promise.all(rows.map(async (r) => {
+        const item = r.toJSON ? r.toJSON() : r;
+        const typeLower = (item.reportType || '').toLowerCase();
+
+        if (typeLower === 'post' && item.referenceId && db.posts) {
+          const post = await db.posts.findOne({
+            where: { id: item.referenceId },
+            attributes: ['id', 'caption', 'createdAt', 'status'],
+            include: [
+              ...(db.post_media ? [{
+                model: db.post_media,
+                as: 'postMedia',
+                attributes: ['id', 'mediaUrl', 'thumbnail', 'type']
+              }] : []),
+              {
+                model: users,
+                as: 'user',
+                attributes: ['id', 'name', 'email', 'profileImage']
+              }
+            ]
+          });
+          if (post) {
+            const pData = post.toJSON ? post.toJSON() : post;
+            pData.media = pData.postMedia ? pData.postMedia.map(m => ({
+              id: m.id,
+              url: m.mediaUrl,
+              mediaUrl: m.mediaUrl,
+              thumbnail: m.thumbnail,
+              type: m.type
+            })) : [];
+            item.targetDetails = pData;
+          }
+        } else if (typeLower === 'user' && item.referenceId) {
+          const targetUser = await users.findOne({
+            where: { id: item.referenceId },
+            attributes: ['id', 'name', 'email', 'phone', 'profileImage', 'role', 'status'],
+            paranoid: false
+          });
+          if (targetUser) {
+            item.targetDetails = targetUser.toJSON ? targetUser.toJSON() : targetUser;
+          }
+        }
+        return item;
+      }));
+
       return helper.success(res, 'Reports fetched', {
-        reports_list: rows,
-        list: rows,
+        reports_list: enrichedList,
+        list: enrichedList,
         total: count,
         currentPage: page,
         totalPages: Math.ceil(count / limit)

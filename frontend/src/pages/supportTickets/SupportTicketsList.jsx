@@ -17,16 +17,20 @@ import {
 
 import apiInstance from '../../utils/apiInstance';
 import { imageBaseUrl } from '../../services/api';
-import { usePermissions } from '../../utils/permissions';
+import { usePermissions, isSubAdminUser } from '../../utils/permissions';
 
 const SupportTicketsList = () => {
-  const { can } = usePermissions();
+  const { can, isSuperAdmin } = usePermissions();
+  const isSubAdmin = isSubAdminUser();
+  const canEdit = isSuperAdmin || !isSubAdmin || can('support', 'edit');
+
   const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [statusUpdating, setStatusUpdating] = useState(null);
 
   const [data, setData] = useState({
     list: [],
@@ -82,6 +86,26 @@ const SupportTicketsList = () => {
 
     return () => clearTimeout(delayDebounce);
   }, [page, search, statusFilter]);
+
+  const handleQuickStatusUpdate = async (ticketId, newStatus) => {
+    setStatusUpdating(ticketId);
+    try {
+      await apiInstance.post('/updateTicketStatus', {
+        ticketId,
+        status: newStatus,
+        adminRemark: `Status marked as ${newStatus} from tickets listing`
+      });
+      toast.success(`Ticket marked as ${newStatus} successfully`);
+      setData((prev) => ({
+        ...prev,
+        list: prev.list.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t))
+      }));
+    } catch (err) {
+      toast.error('Failed to update ticket status');
+    } finally {
+      setStatusUpdating(null);
+    }
+  };
 
   const renderStatusBadge = (status) => {
     const isResolved = status === 'Resolved';
@@ -409,12 +433,60 @@ const SupportTicketsList = () => {
                           whiteSpace: 'nowrap'
                         }}
                       >
-                        <ActionBtn
-                          icon="visibility"
-                          color="#3b82f6"
-                          title="View Ticket Details"
-                          onClick={() => navigate(`/support-tickets/${ticket.id}`)}
-                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <ActionBtn
+                            icon="visibility"
+                            color="#3b82f6"
+                            title="View Ticket Details"
+                            onClick={() => navigate(`/support-tickets/${ticket.id}`)}
+                          />
+
+                          {canEdit && (
+                            <>
+                              {ticket.status !== 'Resolved' && (
+                                <button
+                                  type="button"
+                                  disabled={statusUpdating === ticket.id}
+                                  onClick={() => handleQuickStatusUpdate(ticket.id, 'Resolved')}
+                                  className="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1 mb-0"
+                                  style={{ borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '600' }}
+                                  title="Mark as Resolved"
+                                >
+                                  <i className="material-icons" style={{ fontSize: '14px' }}>check_circle</i>
+                                  Resolve
+                                </button>
+                              )}
+
+                              {ticket.status !== 'Rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={statusUpdating === ticket.id}
+                                  onClick={() => handleQuickStatusUpdate(ticket.id, 'Rejected')}
+                                  className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 mb-0"
+                                  style={{ borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '600' }}
+                                  title="Reject Ticket"
+                                >
+                                  <i className="material-icons" style={{ fontSize: '14px' }}>cancel</i>
+                                  Reject
+                                </button>
+                              )}
+
+                              {ticket.status !== 'Pending' && (
+                                <button
+                                  type="button"
+                                  disabled={statusUpdating === ticket.id}
+                                  onClick={() => handleQuickStatusUpdate(ticket.id, 'Pending')}
+                                  className="btn btn-sm btn-outline-warning d-inline-flex align-items-center gap-1 mb-0"
+                                  style={{ borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '600' }}
+                                  title="Set back to Pending"
+                                >
+                                  <i className="material-icons" style={{ fontSize: '14px' }}>hourglass_empty</i>
+                                  Pending
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

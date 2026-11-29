@@ -149,6 +149,9 @@ router.delete('/posts/:id', requirePermission('posts:remove'), postsController.d
 router.get('/reports', requirePermission('reports:view'), reportController.reportList);
 router.get('/reports/:id', requirePermission('reports:view'), reportController.getReportDetail);
 router.put('/reports/:id', requirePermission('reports:review'), reportController.updateReportStatus);
+router.post('/reports/:id', requirePermission('reports:review'), reportController.updateReportStatus);
+router.put('/reports/:id/status', requirePermission('reports:review'), reportController.updateReportStatus);
+router.post('/reports/:id/status', requirePermission('reports:review'), reportController.updateReportStatus);
 
 // Disputes
 router.get('/disputes', requirePermission('disputes:view'), disputeController.disputeList);

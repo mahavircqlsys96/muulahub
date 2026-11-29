@@ -24,7 +24,7 @@ const InfoRow = ({ label, value }) => (
 const ReportDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { can } = usePermissions();
+  const { can, isSuperAdmin } = usePermissions();
 
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +32,8 @@ const ReportDetailPage = () => {
   const [status, setStatus] = useState('pending');
   const [adminRemarks, setAdminRemarks] = useState('');
   const [previewMedia, setPreviewMedia] = useState(null);
+
+  const canEdit = isSuperAdmin || can('reports', 'edit') || can('reports', 'review');
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -126,16 +128,16 @@ const ReportDetailPage = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <StatusBadge status={report.status} />
-          {can('reports', 'edit') && (
-            <>
+          {canEdit && (
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               {report.status !== 'resolved' && (
                 <button
                   type="button"
                   onClick={() => handleUpdate('resolved')}
                   disabled={updating}
-                  className="btn btn-sm btn-success d-flex align-items-center gap-1"
+                  className="btn btn-sm btn-success d-flex align-items-center gap-1 mb-0"
                   style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600' }}
                 >
                   <i className="material-icons" style={{ fontSize: '16px' }}>check_circle</i>
@@ -147,14 +149,26 @@ const ReportDetailPage = () => {
                   type="button"
                   onClick={() => handleUpdate('rejected')}
                   disabled={updating}
-                  className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1"
+                  className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 mb-0"
                   style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600' }}
                 >
                   <i className="material-icons" style={{ fontSize: '16px' }}>cancel</i>
                   Reject Report
                 </button>
               )}
-            </>
+              {report.status !== 'pending' && (
+                <button
+                  type="button"
+                  onClick={() => handleUpdate('pending')}
+                  disabled={updating}
+                  className="btn btn-sm btn-outline-warning d-flex align-items-center gap-1 mb-0"
+                  style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600' }}
+                >
+                  <i className="material-icons" style={{ fontSize: '16px' }}>hourglass_empty</i>
+                  Set Pending
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -311,48 +325,74 @@ const ReportDetailPage = () => {
                     </div>
                   </div>
 
-                  {/* Attached Media (Images / Video) */}
+                  {/* Attached Media (Images & Videos) */}
                   {Array.isArray(target.media) && target.media.length > 0 && (
-                    <div style={{ marginBottom: '20px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', marginBottom: '8px' }}>
-                        Attached Media Gallery ({target.media.length}):
+                    <div style={{ marginBottom: '24px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#475569', textTransform: 'uppercase', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <i className="material-icons" style={{ fontSize: '18px', color: '#6366f1' }}>perm_media</i>
+                        Reported Post Media Gallery ({target.media.length}):
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '14px' }}>
                         {target.media.map((m, idx) => {
                           const src = m.mediaUrl || m.url || m.media || m.image;
                           const fullUrl = src && src.startsWith('http') ? src : `${imageBaseUrl}${src}`;
-                          const isVideo = m.type === 'video' || (typeof src === 'string' && src.toLowerCase().endsWith('.mp4'));
+                          const cleanLower = String(src || '').toLowerCase();
+                          const isVideo = m.type === 'video' || cleanLower.endsWith('.mp4') || cleanLower.endsWith('.mov') || cleanLower.endsWith('.webm') || cleanLower.endsWith('.m4v');
 
                           return (
                             <div
                               key={idx}
                               style={{
-                                borderRadius: '10px',
+                                borderRadius: '12px',
                                 overflow: 'hidden',
-                                border: '1px solid #e2e8f0',
-                                position: 'relative',
-                                background: '#000',
-                                cursor: 'pointer',
-                                height: '140px'
+                                border: '1px solid #cbd5e1',
+                                background: '#0f172a',
+                                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
                               }}
-                              onClick={() => setPreviewMedia({ url: fullUrl, isVideo })}
                             >
                               {isVideo ? (
-                                <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                                  <video src={fullUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                  <div style={{
-                                    position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.3)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                  }}>
-                                    <i className="material-icons" style={{ fontSize: '36px', color: '#fff' }}>play_circle_filled</i>
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                  <div style={{ position: 'relative', height: '180px', background: '#000' }}>
+                                    <video
+                                      src={fullUrl}
+                                      controls
+                                      preload="metadata"
+                                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                                    />
+                                  </div>
+                                  <div style={{ padding: '6px 10px', background: '#1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: '600' }}>Video #{idx + 1}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewMedia({ url: fullUrl, isVideo: true })}
+                                      className="btn btn-xs btn-outline-light mb-0"
+                                      style={{ padding: '2px 8px', fontSize: '11px', borderRadius: '4px' }}
+                                    >
+                                      Full Screen
+                                    </button>
                                   </div>
                                 </div>
                               ) : (
-                                <img
-                                  src={fullUrl}
-                                  alt="media"
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                />
+                                <div
+                                  style={{ height: '180px', cursor: 'pointer', position: 'relative' }}
+                                  onClick={() => setPreviewMedia({ url: fullUrl, isVideo: false })}
+                                  title="Click to zoom image"
+                                >
+                                  <img
+                                    src={fullUrl}
+                                    alt="Reported post attachment"
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  />
+                                  <div style={{
+                                    position: 'absolute', bottom: '6px', right: '6px',
+                                    background: 'rgba(0,0,0,0.6)', color: '#fff',
+                                    padding: '3px 7px', borderRadius: '4px', fontSize: '11px',
+                                    display: 'flex', alignItems: 'center', gap: '3px'
+                                  }}>
+                                    <i className="material-icons" style={{ fontSize: '13px' }}>zoom_in</i>
+                                    View
+                                  </div>
+                                </div>
                               )}
                             </div>
                           );
@@ -488,7 +528,7 @@ const ReportDetailPage = () => {
               />
             </div>
 
-            {can('reports', 'edit') && (
+            {canEdit && (
               <button
                 type="button"
                 onClick={() => handleUpdate()}

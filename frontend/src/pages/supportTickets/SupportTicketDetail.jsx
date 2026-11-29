@@ -11,7 +11,7 @@ import {
 
 import apiInstance from '../../utils/apiInstance';
 import { imageBaseUrl } from '../../services/api';
-import { usePermissions } from '../../utils/permissions';
+import { usePermissions, isSubAdminUser } from '../../utils/permissions';
 
 const sectionTitleStyle = {
   margin: 0,
@@ -37,7 +37,9 @@ const backBtnStyle = {
 const SupportTicketDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { can } = usePermissions();
+  const { can, isSuperAdmin } = usePermissions();
+  const isSubAdmin = isSubAdminUser();
+  const canEdit = isSuperAdmin || !isSubAdmin || can('support', 'edit');
 
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -124,6 +126,13 @@ const SupportTicketDetail = () => {
       });
 
       toast.success(`Ticket marked as ${newStatus} successfully!`);
+      setTicket((prev) => (prev ? {
+        ...prev,
+        status: newStatus,
+        adminRemark: remark || prev.adminRemark,
+        resolvedAt: newStatus === 'Resolved' ? new Date().toISOString() : prev.resolvedAt,
+        rejectedAt: newStatus === 'Rejected' ? new Date().toISOString() : prev.rejectedAt,
+      } : prev));
       fetchTicketDetail();
     } catch (err) {
       console.error(err);
@@ -192,10 +201,52 @@ const SupportTicketDetail = () => {
         title={`Support Ticket: ${ticket.ticketNumber}`}
         subtitle={`Submitted on ${formatDate(ticket.createdAt)}`}
         action={
-          <button type="button" onClick={() => navigate('/support-tickets')} style={backBtnStyle}>
-            <i className="material-icons" style={{ fontSize: '18px' }}>arrow_back</i>
-            Back to Tickets
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {canEdit && (
+              <>
+                {ticket.status !== 'Resolved' && (
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleUpdateStatus('Resolved')}
+                    className="btn btn-sm btn-success d-inline-flex align-items-center gap-1 mb-0"
+                    style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600' }}
+                  >
+                    <i className="material-icons" style={{ fontSize: '16px' }}>check_circle</i>
+                    Resolve
+                  </button>
+                )}
+                {ticket.status !== 'Rejected' && (
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleUpdateStatus('Rejected')}
+                    className="btn btn-sm btn-danger d-inline-flex align-items-center gap-1 mb-0"
+                    style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600' }}
+                  >
+                    <i className="material-icons" style={{ fontSize: '16px' }}>cancel</i>
+                    Reject
+                  </button>
+                )}
+                {ticket.status !== 'Pending' && (
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => handleUpdateStatus('Pending')}
+                    className="btn btn-sm btn-warning d-inline-flex align-items-center gap-1 mb-0"
+                    style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '600', color: '#fff' }}
+                  >
+                    <i className="material-icons" style={{ fontSize: '16px' }}>hourglass_empty</i>
+                    Set Pending
+                  </button>
+                )}
+              </>
+            )}
+            <button type="button" onClick={() => navigate('/support-tickets')} style={backBtnStyle}>
+              <i className="material-icons" style={{ fontSize: '18px' }}>arrow_back</i>
+              Back to Tickets
+            </button>
+          </div>
         }
       />
 
@@ -437,7 +488,7 @@ const SupportTicketDetail = () => {
               )}
 
               {/* ── Admin Action Buttons ── */}
-              {can('support', 'edit') && (
+              {canEdit && (
                 <div
                   style={{
                     paddingTop: '20px',

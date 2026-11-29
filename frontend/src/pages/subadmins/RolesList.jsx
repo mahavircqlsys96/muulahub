@@ -229,8 +229,8 @@ const RolesList = () => {
 
       {/* Roles Grid / Table */}
       <TableCard>
-        <div className="table-responsive">
-          <table className="table align-items-center mb-0">
+        <div className="table-responsive" style={{ overflowX: 'auto' }}>
+          <table className="table align-items-center mb-0" style={{ width: '100%', tableLayout: 'auto' }}>
             <TableHead
               columns={[
                 'Role & Description',
@@ -253,8 +253,8 @@ const RolesList = () => {
                   const isAllPerms = role.slug === 'super_admin';
 
                   return (
-                    <tr key={role.id}>
-                      <td style={{ padding: '16px 20px', maxWidth: '340px' }}>
+                    <tr key={role.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '16px 20px', minWidth: '280px', maxWidth: '420px', whiteSpace: 'normal', verticalAlign: 'top' }}>
                         <div className="d-flex align-items-start gap-2">
                           <span
                             style={{
@@ -267,17 +267,27 @@ const RolesList = () => {
                               flexShrink: 0
                             }}
                           />
-                          <div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
                             <h6 className="mb-0 text-sm font-weight-bold" style={{ color: '#1e293b' }}>
                               {role.name}
                             </h6>
-                            <p className="text-xs text-muted mb-0" style={{ lineHeight: '1.4' }}>
+                            <p
+                              className="text-xs mb-0"
+                              style={{
+                                lineHeight: '1.5',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word',
+                                overflowWrap: 'break-word',
+                                color: '#64748b',
+                                marginTop: '4px'
+                              }}
+                            >
                               {role.description || 'No description provided'}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                         <code
                           style={{
                             background: '#f8fafc',
@@ -291,7 +301,7 @@ const RolesList = () => {
                           {role.slug}
                         </code>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                         {role.isSystem ? (
                           <span
                             className="badge"
@@ -320,12 +330,12 @@ const RolesList = () => {
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                         <span className="badge badge-light" style={{ fontSize: '13px', fontWeight: 600 }}>
                           {role.usersCount || 0} users
                         </span>
                       </td>
-                      <td style={{ padding: '16px 20px' }}>
+                      <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                         {isAllPerms ? (
                           <span
                             className="badge"
@@ -354,7 +364,7 @@ const RolesList = () => {
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: '16px 20px', textAlign: 'center' }}>
+                      <td style={{ padding: '16px 20px', textAlign: 'center', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                         <div className="d-flex justify-content-center gap-1">
                           <button
                             type="button"
